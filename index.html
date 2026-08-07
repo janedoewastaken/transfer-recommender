@@ -89,6 +89,16 @@
       font-size: .9rem;
     }
 
+    footer.app-footer {
+      margin-top: 1.75rem;
+      padding: .35rem 0 .25rem;
+      text-align: center;
+      font-size: .8rem;
+      color: var(--text-dim);
+      letter-spacing: .01em;
+    }
+    footer.app-footer .dot { margin: 0 .35rem; opacity: .7; }
+
     .plan-card {
       background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
       overflow: hidden; border-top: 3px solid var(--accent);
@@ -291,6 +301,8 @@
 
     <div id="resultsEmpty" class="empty-state" hidden>Fill in your states and tap Find my path.</div>
     <div id="resultsArea"></div>
+
+    <footer class="app-footer">🌸 By Jane <span class="dot">·</span> version <span id="appVersion">1.0.0</span></footer>
   </div>
 
   <div class="modal-backdrop" id="pricingModal" role="dialog" aria-modal="true" aria-labelledby="pricingTitle">
@@ -332,6 +344,7 @@
     const MAX_WINDOWS = 72;
     const GEN_PERIOD_WEEKS = 12;
     const WEEKLY_FREE = 1; // fixed Alliance Store rate
+    const APP_VERSION = "1.0.0";
 
     // Internal data source (not shown in UI). Refetched on each page load.
     const SHEET = {
@@ -1757,6 +1770,8 @@
     });
 
     (async function boot() {
+      const ver = document.getElementById("appVersion");
+      if (ver) ver.textContent = APP_VERSION;
       const ref = document.getElementById("refDate");
       if (ref && !ref.value) {
         ref.value = formatNice(parseDate(todayLocalIso()));
