@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -66,6 +66,7 @@
       width: 100%; padding: .7rem .75rem; background: var(--bg-input); border: 1px solid var(--border-strong);
       border-radius: 10px; color: var(--text); font-size: 1rem; font-family: var(--mono); outline: none;
     }
+    .field input::placeholder { color: var(--text-dim); font-weight: 400; }
     .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
     .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 
@@ -262,26 +263,26 @@
         <div class="field-row">
           <div class="field">
             <label for="originState">Your state</label>
-            <input type="number" id="originState" min="1" step="1" value="1268" required />
+            <input type="number" id="originState" min="1" step="1" placeholder="e.g. 1252" required />
           </div>
           <div class="field">
             <label for="targetState">Target state</label>
-            <input type="number" id="targetState" min="1" step="1" value="1654" required />
+            <input type="number" id="targetState" min="1" step="1" placeholder="e.g. 1654" required />
           </div>
         </div>
         <div class="field-row">
           <div class="field">
             <label for="ownedTickets">Passes you have</label>
-            <input type="number" id="ownedTickets" min="0" step="1" value="37" required />
+            <input type="number" id="ownedTickets" min="0" step="1" placeholder="e.g. 37" required />
           </div>
           <div class="field">
             <label for="ticketsRequired">Passes per jump</label>
-            <input type="number" id="ticketsRequired" min="1" max="50" step="1" value="40" required />
+            <input type="number" id="ticketsRequired" min="1" max="50" step="1" placeholder="usually 40" required />
           </div>
         </div>
         <div class="field">
           <label for="refDate">Today</label>
-          <input type="date" id="refDate" value="2026-08-17" required />
+          <input type="text" id="refDate" inputmode="text" autocomplete="off" placeholder="e.g. Aug 8, 2026" required />
         </div>
         <button type="submit" class="primary">Find my path</button>
       </form>
@@ -490,15 +491,15 @@
     const CHEAP_MONTH_PASSES = 10; // 1+2+3+4
     const CHEAP_MONTH_COST = 84.96;
 
-    const DEFAULTS = {
-      originState: 1268,
-      targetState: 1654,
-      ownedTickets: 37,
-      ticketsRequired: 40,
-      refDate: "2026-08-17",
-    };
-
     let ACTIVE_BASE = null;
+
+    function todayLocalIso() {
+      const n = new Date();
+      const y = n.getFullYear();
+      const m = String(n.getMonth() + 1).padStart(2, "0");
+      const d = String(n.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
 
     function parseDate(str) {
       const [y, m, d] = str.split("-").map(Number);
@@ -509,6 +510,36 @@
     }
     function formatNice(date) {
       return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    }
+    /** Accept ISO, US M/D/YYYY, or English "Aug 8, 2026". Returns YYYY-MM-DD or null. */
+    function parseUserDate(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) {
+        const mm = String(Number(m[1])).padStart(2, "0");
+        const dd = String(Number(m[2])).padStart(2, "0");
+        const iso = `${m[3]}-${mm}-${dd}`;
+        const d = parseDate(iso);
+        return Number.isNaN(d.getTime()) || formatDate(d) !== iso ? null : iso;
+      }
+      m = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+      if (m) {
+        const months = {
+          jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+          apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+          aug: 7, august: 7, sep: 8, sept: 8, september: 8,
+          oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+        };
+        const mi = months[m[1].toLowerCase()];
+        if (mi == null) return null;
+        const d = new Date(Date.UTC(Number(m[3]), mi, Number(m[2])));
+        if (d.getUTCMonth() !== mi || d.getUTCDate() !== Number(m[2])) return null;
+        return formatDate(d);
+      }
+      return null;
     }
     function addWeeks(date, weeks) {
       const d = new Date(date.getTime());
@@ -1596,12 +1627,13 @@
     }
 
     function readInputs() {
+      const refRaw = document.getElementById("refDate").value;
       return {
         originState: parseInt(document.getElementById("originState").value, 10),
         targetState: parseInt(document.getElementById("targetState").value, 10),
         ownedTickets: parseInt(document.getElementById("ownedTickets").value, 10),
         ticketsRequired: parseInt(document.getElementById("ticketsRequired").value, 10),
-        refDate: document.getElementById("refDate").value,
+        refDate: parseUserDate(refRaw),
         weeklyFree: WEEKLY_FREE,
       };
     }
@@ -1612,7 +1644,7 @@
       if (inputs.originState === inputs.targetState) return "Your state and target must be different.";
       if (!Number.isFinite(inputs.ownedTickets) || inputs.ownedTickets < 0) return "Passes owned must be 0 or more.";
       if (!Number.isFinite(inputs.ticketsRequired) || inputs.ticketsRequired < 1) return "Passes needed must be at least 1.";
-      if (!inputs.refDate) return "Pick a reference date.";
+      if (!inputs.refDate) return "Use an English date like Aug 8, 2026.";
       return null;
     }
 
@@ -1630,6 +1662,7 @@
       }
 
       ACTIVE_BASE = parseDate(inputs.refDate);
+      document.getElementById("refDate").value = formatNice(ACTIVE_BASE);
 
       const plans = collectRoutePlans(inputs);
       if (!plans.length) {
@@ -1724,8 +1757,16 @@
     });
 
     (async function boot() {
+      const ref = document.getElementById("refDate");
+      if (ref && !ref.value) {
+        ref.value = formatNice(parseDate(todayLocalIso()));
+      }
+      ref.addEventListener("change", () => {
+        const iso = parseUserDate(ref.value);
+        if (iso) ref.value = formatNice(parseDate(iso));
+      });
       await loadGenData();
-      calculate();
+      document.getElementById("resultsEmpty").hidden = false;
     })();
   </script>
 </body>
