@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whiteout Survival — Transfer Planner</title>
+  <style>
+    :root {
+      --bg-deep: #070b12;
+      --bg-panel: #0e1522;
+      --bg-elevated: #141e2e;
+      --bg-input: #0a101a;
+      --border: #1e2d45;
+      --border-strong: #2a3f5f;
+      --text: #e8eef8;
+      --text-muted: #8b9bb4;
+      --text-dim: #5a6d88;
+      --accent: #3d9cf0;
+      --accent-dim: rgba(61, 156, 240, 0.15);
+      --accent-glow: rgba(61, 156, 240, 0.35);
+      --f2p: #3ecf8e;
+      --balanced: #f0b429;
+      --fast: #f07178;
+      --danger: #ff6b6b;
+      --warn: #ffb347;
+      --radius: 14px;
+      --font: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+      --mono: "SF Mono", "Consolas", monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg-deep);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(61,156,240,.12), transparent),
+        radial-gradient(ellipse 50% 40% at 90% 0%, rgba(62,207,142,.06), transparent);
+      background-attachment: fixed;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 1.35rem 1rem 2.5rem; }
+
+    header.app-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: .75rem; margin-bottom: 1.15rem;
+    }
+    .brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.02em; }
+    .brand h1 span { color: var(--accent); }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-panel); color: var(--text-muted); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--text); background: var(--accent-dim); }
+    .icon-btn svg { width: 18px; height: 18px; }
+    button.primary:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+
+    .panel {
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1rem; margin-bottom: .9rem;
+    }
+    .form-grid { display: flex; flex-direction: column; gap: .7rem; }
+    .field label { display: block; font-size: .8rem; font-weight: 600; color: var(--text-muted); margin-bottom: .25rem; }
+    .field input {
+      width: 100%; padding: .7rem .75rem; background: var(--bg-input); border: 1px solid var(--border-strong);
+      border-radius: 10px; color: var(--text); font-size: 1rem; font-family: var(--mono); outline: none;
+    }
+    .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+
+    button.primary {
+      width: 100%; padding: .9rem 1rem; border: none; border-radius: 10px; cursor: pointer;
+      background: linear-gradient(135deg, #2b7fd4, #3d9cf0); color: #fff; font-size: 1rem; font-weight: 650;
+      box-shadow: 0 4px 16px var(--accent-glow); margin-top: .1rem;
+    }
+    button.primary:hover { filter: brightness(1.06); }
+
+    .error-box {
+      display: none; margin-top: .7rem; padding: .7rem; border-radius: 8px;
+      background: rgba(255,107,107,.1); border: 1px solid rgba(255,107,107,.35); color: var(--danger); font-size: .85rem;
+    }
+    .error-box.visible { display: block; }
+
+    .empty-state {
+      padding: 1.75rem 1rem; text-align: center; color: var(--text-muted);
+      border: 1px dashed var(--border); border-radius: var(--radius); background: var(--bg-panel);
+      font-size: .9rem;
+    }
+
+    .plan-card {
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; border-top: 3px solid var(--accent);
+    }
+    .plan-card[data-mode="f2p"] { border-top-color: var(--f2p); }
+    .plan-card[data-mode="balanced"] { border-top-color: var(--balanced); }
+    .plan-card[data-mode="fast"] { border-top-color: var(--fast); }
+
+    .plan-hero {
+      padding: 1.15rem 1.05rem .85rem;
+      display: grid; grid-template-columns: 1fr 1fr; gap: .75rem;
+    }
+    .hero-block .eyebrow {
+      font-size: .72rem; font-weight: 650; color: var(--text-dim); text-transform: uppercase; letter-spacing: .03em;
+    }
+    .hero-block .big { font-size: 1.25rem; font-weight: 700; margin-top: .12rem; line-height: 1.2; }
+    .hero-cost {
+      grid-column: 1 / -1;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: 12px; padding: .85rem 1rem; cursor: pointer; text-align: left; color: inherit; font: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .hero-cost:hover { border-color: var(--accent); background: var(--accent-dim); }
+    .hero-cost .big { color: var(--accent); font-family: var(--mono); font-size: 1.45rem; font-weight: 700; margin-top: .1rem; }
+    .plan-card[data-mode="f2p"] .hero-cost .big { color: var(--f2p); }
+    .plan-card[data-mode="balanced"] .hero-cost .big { color: var(--balanced); }
+    .plan-card[data-mode="fast"] .hero-cost .big { color: var(--fast); }
+    .hero-cost .hint { font-size: .75rem; color: var(--accent); margin-top: .2rem; }
+
+    .plan-why {
+      margin: 0 1.05rem .75rem; padding: .75rem .85rem;
+      background: rgba(61,156,240,.08); border: 1px solid rgba(61,156,240,.22);
+      border-radius: 10px; font-size: .85rem; color: var(--text); line-height: 1.45;
+    }
+    .plan-why strong { color: var(--accent); font-weight: 650; }
+
+    .pass-math {
+      margin: 0 1.05rem .85rem; padding: .8rem .85rem;
+      background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .pass-math h2 {
+      font-size: .72rem; font-weight: 650; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: .04em; margin-bottom: .55rem;
+    }
+    .pass-math .rows { display: flex; flex-direction: column; gap: .35rem; font-size: .88rem; }
+    .pass-math .row { display: flex; justify-content: space-between; gap: .75rem; }
+    .pass-math .row span:first-child { color: var(--text-muted); }
+    .pass-math .row span:last-child { font-family: var(--mono); font-weight: 650; }
+    .pass-math .row.buy span:last-child { color: var(--accent); }
+    .pass-math .note { font-size: .75rem; color: var(--text-dim); margin-top: .5rem; line-height: 1.35; }
+
+    .budget-slider {
+      margin: 0 1.05rem 1rem; padding: 1rem;
+      background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .budget-slider .budget-label {
+      font-size: .8rem; font-weight: 650; color: var(--text-muted); text-align: center; margin-bottom: .1rem;
+    }
+    .budget-slider .budget-value {
+      display: block; text-align: center; font-family: var(--mono);
+      font-size: 1.35rem; font-weight: 700; color: var(--accent); margin-bottom: .75rem;
+    }
+    .budget-slider .mark-chips {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; margin-bottom: .85rem;
+    }
+    .budget-slider .slider-mark {
+      border: 1px solid var(--border); background: var(--bg-panel); border-radius: 10px;
+      padding: .55rem .35rem; cursor: pointer; text-align: center;
+      font-size: .72rem; font-weight: 700; color: var(--text-muted); line-height: 1.2;
+    }
+    .budget-slider .slider-mark .mark-dollars {
+      display: block; font-family: var(--mono); font-size: .85rem; font-weight: 700; margin-top: .2rem; color: var(--text);
+    }
+    .budget-slider .slider-mark[data-kind="f2p"] { color: var(--f2p); }
+    .budget-slider .slider-mark[data-kind="balanced"] { color: var(--balanced); }
+    .budget-slider .slider-mark[data-kind="fast"] { color: var(--fast); }
+    .budget-slider .slider-mark.active {
+      border-color: var(--accent); background: var(--accent-dim); color: var(--accent);
+    }
+    .budget-slider .slider-mark.active .mark-dollars { color: var(--accent); }
+    .budget-slider .slider-mark[data-kind="f2p"].active {
+      border-color: var(--f2p); background: rgba(62,207,142,.12); color: var(--f2p);
+    }
+    .budget-slider .slider-mark[data-kind="f2p"].active .mark-dollars { color: var(--f2p); }
+    .budget-slider .slider-mark[data-kind="balanced"].active {
+      border-color: var(--balanced); background: rgba(240,180,41,.12); color: var(--balanced);
+    }
+    .budget-slider .slider-mark[data-kind="balanced"].active .mark-dollars { color: var(--balanced); }
+    .budget-slider .slider-mark[data-kind="fast"].active {
+      border-color: var(--fast); background: rgba(240,113,120,.12); color: var(--fast);
+    }
+    .budget-slider .slider-mark[data-kind="fast"].active .mark-dollars { color: var(--fast); }
+    .budget-slider input[type="range"] {
+      width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0;
+    }
+    .budget-slider .slider-ends {
+      display: flex; justify-content: space-between; font-size: .75rem; color: var(--text-muted); margin-top: .4rem;
+    }
+
+    .steps-wrap { padding: 0 1.05rem 1.05rem; }
+    .steps-wrap h2 {
+      font-size: .75rem; font-weight: 650; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: .04em; margin-bottom: .5rem;
+    }
+    .plain-steps { display: flex; flex-direction: column; gap: .45rem; }
+    .plain-step {
+      border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); padding: .8rem .85rem;
+    }
+    .plain-step .step-action { font-size: 1rem; font-weight: 650; }
+    .plain-step .step-when { font-size: .85rem; color: var(--text-muted); margin-top: .15rem; }
+    .plain-step .step-warn { margin-top: .35rem; font-size: .78rem; color: var(--warn); }
+    .impossible {
+      margin: 1rem; padding: .85rem; background: rgba(255,107,107,.08); border: 1px solid rgba(255,107,107,.25);
+      border-radius: 8px; color: var(--danger); font-size: .88rem;
+    }
+
+    .spend-plan-list { display: flex; flex-direction: column; gap: .5rem; }
+    .spend-plan-month {
+      display: grid; grid-template-columns: 1fr auto; gap: .3rem .7rem;
+      padding: .7rem .8rem; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border);
+    }
+    .spend-plan-month .month-name { font-weight: 700; }
+    .spend-plan-month .month-cost { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+    .spend-plan-month .month-packs { grid-column: 1 / -1; font-size: .8rem; color: var(--text-muted); font-family: var(--mono); }
+    .spend-plan-month .month-passes { grid-column: 1 / -1; font-size: .75rem; color: var(--text-dim); }
+    .spend-plan-total {
+      display: flex; justify-content: space-between; margin-top: .7rem; padding-top: .7rem;
+      border-top: 1px solid var(--border); font-weight: 700;
+    }
+    .spend-plan-total .sum { font-family: var(--mono); color: var(--accent); font-size: 1.05rem; }
+    .spend-plan-empty { color: var(--text-muted); }
+
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 100;
+      align-items: center; justify-content: center; padding: 1rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(400px, 100%); background: var(--bg-panel); border: 1px solid var(--border-strong);
+      border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); overflow: hidden;
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .85rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg-elevated);
+    }
+    .modal-head h3 { font-size: 1rem; }
+    .modal-close {
+      border: none; background: transparent; color: var(--text-muted); font-size: 1.3rem;
+      cursor: pointer; line-height: 1; padding: .2rem .4rem;
+    }
+    .modal-body { padding: 1rem; }
+    .modal-body p { font-size: .85rem; color: var(--text-muted); margin-bottom: .7rem; }
+    .modal-body table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .modal-body th, .modal-body td { padding: .4rem .45rem; text-align: left; border-bottom: 1px solid var(--border); }
+    .modal-body th { color: var(--text-dim); font-size: .7rem; text-transform: uppercase; }
+    .modal-body td { font-family: var(--mono); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-header">
+      <div class="brand"><h1>Transfer <span>Planner</span></h1></div>
+      <button type="button" class="icon-btn" id="pricingInfoBtn" title="Pack prices" aria-label="Pack prices">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="panel">
+      <form id="calcForm" class="form-grid" autocomplete="off">
+        <div class="field-row">
+          <div class="field">
+            <label for="originState">Your state</label>
+            <input type="number" id="originState" min="1" step="1" value="1268" required />
+          </div>
+          <div class="field">
+            <label for="targetState">Target state</label>
+            <input type="number" id="targetState" min="1" step="1" value="1654" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="ownedTickets">Passes you have</label>
+            <input type="number" id="ownedTickets" min="0" step="1" value="37" required />
+          </div>
+          <div class="field">
+            <label for="ticketsRequired">Passes per jump</label>
+            <input type="number" id="ticketsRequired" min="1" max="50" step="1" value="40" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="refDate">Today</label>
+          <input type="date" id="refDate" value="2026-08-17" required />
+        </div>
+        <button type="submit" class="primary">Find my path</button>
+      </form>
+      <div class="error-box" id="errorBox"></div>
+    </div>
+
+    <div id="resultsEmpty" class="empty-state" hidden>Fill in your states and tap Find my path.</div>
+    <div id="resultsArea"></div>
+  </div>
+
+  <div class="modal-backdrop" id="pricingModal" role="dialog" aria-modal="true" aria-labelledby="pricingTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="pricingTitle">Pack prices</h3>
+        <button type="button" class="modal-close" id="pricingClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Shop resets each month. You must unlock tiers in order (buy T1 before T2, and so on). Prefer Tier 1–4 again each month instead of Tier 5.</p>
+        <table>
+          <thead><tr><th>Tier</th><th>Passes</th><th>Price</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>+1</td><td>$4.99</td></tr>
+            <tr><td>2</td><td>+2</td><td>$9.99</td></tr>
+            <tr><td>3</td><td>+3</td><td>$19.99</td></tr>
+            <tr><td>4</td><td>+4</td><td>$49.99</td></tr>
+            <tr><td>5</td><td>+5</td><td>$99.99</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="spendPlanModal" role="dialog" aria-modal="true" aria-labelledby="spendPlanTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="spendPlanTitle">What to buy</h3>
+        <button type="button" class="modal-close" id="spendPlanClose" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="spendPlanBody"></div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    const WINDOW_WEEKS = 4;
+    const MAX_WINDOWS = 72;
+    const GEN_PERIOD_WEEKS = 12;
+    const WEEKLY_FREE = 1; // fixed Alliance Store rate
+
+    // Internal data source (not shown in UI). Refetched on each page load.
+    const SHEET = {
+      id: "1ZIUe2LblONzbK7mKYkxzxAeDjqffai0D",
+      gid: "793296396",
+    };
+    function sheetCsvUrl() {
+      return `https://docs.google.com/spreadsheets/d/${SHEET.id}/gviz/tq?tqx=out:csv&gid=${SHEET.gid}&_=${Date.now()}`;
+    }
+
+    /** Used only if the remote fetch fails. */
+    const FALLBACK_GEN_DATA = {"w":["2025-05-12","2025-05-26","2025-06-09","2025-06-23","2025-07-07","2025-07-21","2025-08-04","2025-08-18","2025-09-01","2025-09-15","2025-09-29","2025-10-13","2025-10-27","2025-11-10","2025-11-24","2025-12-08","2025-12-22","2026-01-05","2026-01-19","2026-02-02","2026-02-16","2026-03-02","2026-03-16","2026-03-30","2026-04-13","2026-04-27","2026-05-11","2026-05-25","2026-06-08","2026-06-22","2026-07-06","2026-07-20","2026-08-03","2026-08-17","2026-08-31","2026-09-14","2026-09-28","2026-10-12","2026-10-26","2026-11-09","2026-11-23","2026-12-07","2026-12-21","2027-01-04","2027-01-18","2027-02-01","2027-02-15"],"b":[{"lo":4,"hi":7,"g":[12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18,18,18,19,19,19,19,19,19]},{"lo":14,"hi":19,"g":[11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18,18,18,19,19]},{"lo":21,"hi":37,"g":[11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18,18,18,19]},{"lo":44,"hi":60,"g":[11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18,18,18]},{"lo":62,"hi":80,"g":[11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18,18]},{"lo":88,"hi":99,"g":[10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18,18]},{"lo":101,"hi":115,"g":[10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18,18]},{"lo":120,"hi":132,"g":[10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18,18]},{"lo":140,"hi":149,"g":[10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17,18]},{"lo":150,"hi":170,"g":[10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17,17]},{"lo":171,"hi":195,"g":[10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17,17]},{"lo":196,"hi":231,"g":[9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17,17]},{"lo":232,"hi":274,"g":[9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17,17]},{"lo":275,"hi":312,"g":[9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17,17]},{"lo":313,"hi":353,"g":[9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16,17]},{"lo":354,"hi":399,"g":[9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16,16]},{"lo":400,"hi":433,"g":[9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16,16]},{"lo":434,"hi":463,"g":[8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16,16]},{"lo":464,"hi":491,"g":[8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16,16]},{"lo":492,"hi":529,"g":[8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16,16]},{"lo":530,"hi":571,"g":[8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15,16]},{"lo":572,"hi":614,"g":[8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15,15]},{"lo":615,"hi":657,"g":[8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15,15]},{"lo":658,"hi":697,"g":[7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15,15]},{"lo":698,"hi":754,"g":[7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15,15]},{"lo":755,"hi":804,"g":[7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15,15]},{"lo":805,"hi":848,"g":[7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14,15]},{"lo":849,"hi":892,"g":[7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14,14]},{"lo":893,"hi":931,"g":[7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14,14]},{"lo":932,"hi":976,"g":[6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14,14]},{"lo":977,"hi":1021,"g":[6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14,14]},{"lo":1022,"hi":1070,"g":[6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14,14]},{"lo":1071,"hi":1123,"g":[6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13,14]},{"lo":1124,"hi":1182,"g":[6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13,13]},{"lo":1183,"hi":1240,"g":[6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13,13]},{"lo":1241,"hi":1308,"g":[5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13,13]},{"lo":1309,"hi":1366,"g":[5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13,13]},{"lo":1367,"hi":1427,"g":[5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13,13]},{"lo":1428,"hi":1491,"g":[5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12,13]},{"lo":1492,"hi":1552,"g":[5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12,12]},{"lo":1553,"hi":1615,"g":[5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12,12]},{"lo":1616,"hi":1680,"g":[4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12,12]},{"lo":1681,"hi":1751,"g":[4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12,12]},{"lo":1752,"hi":1822,"g":[4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12,12]},{"lo":1823,"hi":1894,"g":[4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11,12]},{"lo":1895,"hi":1976,"g":[4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11,11]},{"lo":1977,"hi":2052,"g":[4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11,11]},{"lo":2053,"hi":2122,"g":[3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11,11]},{"lo":2123,"hi":2184,"g":[3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11,11]},{"lo":2185,"hi":2250,"g":[3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11,11]},{"lo":2251,"hi":2348,"g":[3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10,11]},{"lo":2349,"hi":2431,"g":[3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10,10]},{"lo":2432,"hi":2504,"g":[3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10,10]},{"lo":2505,"hi":2571,"g":[2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10,10]},{"lo":2572,"hi":2630,"g":[2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10,10]},{"lo":2631,"hi":2680,"g":[2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10,10]},{"lo":2681,"hi":2732,"g":[2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9,10]},{"lo":2733,"hi":2783,"g":[2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9,9]},{"lo":2784,"hi":2830,"g":[2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9,9]},{"lo":2830,"hi":2879,"g":[2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9,9]},{"lo":2880,"hi":2933,"g":[2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9,9]},{"lo":2934,"hi":2994,"g":[2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9,9]},{"lo":2995,"hi":3054,"g":[2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8,9]},{"lo":3055,"hi":3113,"g":[2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8,8]},{"lo":3114,"hi":3175,"g":[2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8,8]},{"lo":3176,"hi":3246,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8,8]},{"lo":3247,"hi":3315,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8,8]},{"lo":3316,"hi":3384,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8,8]},{"lo":3385,"hi":3453,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7,8]},{"lo":3454,"hi":3509,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7,7]},{"lo":3510,"hi":3571,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7,7]},{"lo":3572,"hi":3630,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7,7]},{"lo":3631,"hi":3691,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7,7]},{"lo":3692,"hi":3745,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7,7]},{"lo":3746,"hi":3798,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6,7]},{"lo":3799,"hi":3855,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6,6]},{"lo":3856,"hi":3936,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6,6]},{"lo":3937,"hi":4007,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6,6]},{"lo":4008,"hi":4067,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6,6]},{"lo":4068,"hi":4117,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6,6]},{"lo":4118,"hi":4168,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5,6]},{"lo":4169,"hi":4210,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5,5]},{"lo":4211,"hi":4250,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5,5]},{"lo":4251,"hi":4289,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5,5]},{"lo":4290,"hi":4326,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5,5]},{"lo":4327,"hi":4367,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5,5]},{"lo":4368,"hi":4403,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4,5]},{"lo":4404,"hi":4445,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4,4]},{"lo":4446,"hi":4487,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4]},{"lo":4488,"hi":4519,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4]},{"lo":4520,"hi":4553,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4]},{"lo":4554,"hi":4587,"g":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,4,4]}]};
+
+    /** Active timeline — set after loadGenData(). */
+    let GEN_DATA = { w: FALLBACK_GEN_DATA.w.slice(), b: FALLBACK_GEN_DATA.b.map((x) => ({ lo: x.lo, hi: x.hi, g: x.g.slice() })) };
+    let GEN_DATA_SOURCE = "fallback";
+
+    function parseCsv(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let i = 0;
+      let inQuotes = false;
+      while (i < text.length) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
+            inQuotes = false; i++; continue;
+          }
+          cell += ch; i++; continue;
+        }
+        if (ch === '"') { inQuotes = true; i++; continue; }
+        if (ch === ",") { row.push(cell); cell = ""; i++; continue; }
+        if (ch === "\r") { i++; continue; }
+        if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; i++; continue; }
+        cell += ch; i++;
+      }
+      if (cell.length || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+
+    function parseSheetDate(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return null;
+      // M/D/YYYY from the sheet
+      let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) {
+        const mm = String(m[1]).padStart(2, "0");
+        const dd = String(m[2]).padStart(2, "0");
+        return `${m[3]}-${mm}-${dd}`;
+      }
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? s : null;
+    }
+
+    function parseStateRange(label) {
+      const m = String(label || "").trim().match(/(\d+)\s*[-–]\s*(\d+)/);
+      return m ? { lo: parseInt(m[1], 10), hi: parseInt(m[2], 10) } : null;
+    }
+
+    function parseGenCell(raw) {
+      const m = String(raw || "").match(/Gen\s*(\d+)/i);
+      return m ? parseInt(m[1], 10) : null;
+    }
+
+    function fillGenGaps(gens) {
+      const out = gens.slice();
+      let last = null;
+      for (let i = 0; i < out.length; i++) {
+        if (out[i] == null) out[i] = last;
+        else last = out[i];
+      }
+      last = null;
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i] == null) out[i] = last;
+        else last = out[i];
+      }
+      return out;
+    }
+
+    /**
+     * Sheet layout:
+     *  row0: Neighborhood | date | (empty) | date | …
+     *  row1: subheaders FC/Gen
+     *  row2+: state range | FC | Gen | FC | Gen | …
+     */
+    function parseGenSheetCsv(csvText) {
+      const rows = parseCsv(csvText);
+      if (rows.length < 3) throw new Error("Sheet is empty or unreadable.");
+      const header = rows[0];
+      const dateCols = [];
+      for (let i = 1; i < header.length; i++) {
+        if (String(header[i] || "").trim()) dateCols.push(i);
+      }
+      if (!dateCols.length) throw new Error("No transfer window dates found in the sheet header.");
+
+      const windows = dateCols.map((i) => {
+        const iso = parseSheetDate(header[i]);
+        if (!iso) throw new Error(`Bad window date in sheet: ${header[i]}`);
+        return iso;
+      });
+
+      const bands = [];
+      for (let r = 2; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !String(row[0] || "").trim()) continue;
+        const rng = parseStateRange(row[0]);
+        if (!rng) continue;
+        const gens = dateCols.map((col) => parseGenCell(row[col + 1]));
+        if (gens.every((g) => g == null)) continue;
+        const filled = fillGenGaps(gens);
+        if (filled.some((g) => g == null)) continue;
+        bands.push({ lo: rng.lo, hi: rng.hi, g: filled });
+      }
+      if (!bands.length) throw new Error("No state neighborhoods found in the sheet.");
+      return { w: windows, b: bands };
+    }
+
+    async function fetchGenDataFromSheet() {
+      const res = await fetch(sheetCsvUrl(), { cache: "no-store" });
+      if (!res.ok) throw new Error(`Sheet HTTP ${res.status}`);
+      const csvText = await res.text();
+      if (/accounts\.google\.com|Sign in/i.test(csvText.slice(0, 500))) {
+        throw new Error("Remote data is not publicly readable.");
+      }
+      return parseGenSheetCsv(csvText);
+    }
+
+    async function loadGenData() {
+      const submitBtn = document.querySelector("#calcForm button.primary");
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        GEN_DATA = await fetchGenDataFromSheet();
+        GEN_DATA_SOURCE = "live";
+      } catch (err) {
+        GEN_DATA = {
+          w: FALLBACK_GEN_DATA.w.slice(),
+          b: FALLBACK_GEN_DATA.b.map((x) => ({ lo: x.lo, hi: x.hi, g: x.g.slice() })),
+        };
+        GEN_DATA_SOURCE = "fallback";
+        console.warn("Using fallback gen data:", err);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+
+    const PACK_TIERS = [
+      { tier: 1, cost: 4.99,  tickets: 1,  repeatable: false },
+      { tier: 2, cost: 9.99,  tickets: 2,  repeatable: false },
+      { tier: 3, cost: 19.99, tickets: 3,  repeatable: false },
+      { tier: 4, cost: 49.99, tickets: 4,  repeatable: false },
+      { tier: 5, cost: 99.99, tickets: 5,  repeatable: true, maxRepeats: 15 },
+    ];
+    // Full Tier 1–4 in one month (shop reset)
+    const CHEAP_MONTH_PASSES = 10; // 1+2+3+4
+    const CHEAP_MONTH_COST = 84.96;
+
+    const DEFAULTS = {
+      originState: 1268,
+      targetState: 1654,
+      ownedTickets: 37,
+      ticketsRequired: 40,
+      refDate: "2026-08-17",
+    };
+
+    let ACTIVE_BASE = null;
+
+    function parseDate(str) {
+      const [y, m, d] = str.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+    function formatDate(date) {
+      return date.toISOString().slice(0, 10);
+    }
+    function formatNice(date) {
+      return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    }
+    function addWeeks(date, weeks) {
+      const d = new Date(date.getTime());
+      d.setUTCDate(d.getUTCDate() + weeks * 7);
+      return d;
+    }
+    function weeksBetween(a, b) {
+      return Math.round((b.getTime() - a.getTime()) / (7 * 24 * 60 * 60 * 1000));
+    }
+    function windowDate(base, index) {
+      return addWeeks(base, index * WINDOW_WEEKS);
+    }
+    function isoAtWindow(windowIndex) {
+      return formatDate(windowDate(ACTIVE_BASE, windowIndex));
+    }
+
+    function findBand(state) {
+      for (const b of GEN_DATA.b) {
+        if (state >= b.lo && state <= b.hi) return b;
+      }
+      let best = null, bestDist = Infinity;
+      for (const b of GEN_DATA.b) {
+        const dist = state < b.lo ? b.lo - state : state - b.hi;
+        if (dist < bestDist) { bestDist = dist; best = b; }
+      }
+      return best;
+    }
+
+    function sheetIndexOnOrBefore(isoDate) {
+      let idx = -1;
+      for (let i = 0; i < GEN_DATA.w.length; i++) {
+        if (GEN_DATA.w[i] <= isoDate) idx = i;
+        else break;
+      }
+      return idx;
+    }
+
+    function getGenOnDate(state, isoDate) {
+      const band = findBand(state);
+      if (!band) return null;
+      const ws = GEN_DATA.w;
+      const idx = sheetIndexOnOrBefore(isoDate);
+      if (idx < 0) return band.g[0];
+      if (isoDate <= ws[ws.length - 1]) return band.g[idx];
+      const lastGen = band.g[band.g.length - 1];
+      const weeksPast = weeksBetween(parseDate(ws[ws.length - 1]), parseDate(isoDate));
+      return lastGen + Math.floor(Math.max(0, weeksPast) / GEN_PERIOD_WEEKS);
+    }
+
+    function getGen(state, windowIndex) {
+      return getGenOnDate(state, isoAtWindow(windowIndex));
+    }
+
+    function sameGeneration(a, b, w) {
+      const ga = getGen(a, w), gb = getGen(b, w);
+      return ga != null && gb != null && ga === gb;
+    }
+
+    function bandsWithGen(windowIndex, gen) {
+      const iso = isoAtWindow(windowIndex);
+      return GEN_DATA.b.filter((b) => getGenOnDate(b.lo, iso) === gen);
+    }
+
+    function farthestAllowableState(state, windowIndex) {
+      const gen = getGen(state, windowIndex);
+      if (gen == null) return state;
+      const same = bandsWithGen(windowIndex, gen);
+      if (!same.length) return state;
+      return Math.max(...same.map((b) => b.hi));
+    }
+
+    function bandRangeForState(state, windowIndex) {
+      const gen = getGen(state, windowIndex);
+      const same = bandsWithGen(windowIndex, gen);
+      if (!same.length) {
+        const b = findBand(state);
+        return { lo: b.lo, hi: b.hi, gen };
+      }
+      return { lo: Math.min(...same.map((b) => b.lo)), hi: Math.max(...same.map((b) => b.hi)), gen };
+    }
+
+    function lastMatchingWindow(fromState, toState, start) {
+      let last = -1;
+      for (let w = start; w < start + MAX_WINDOWS; w++) {
+        if (sameGeneration(fromState, toState, w)) last = w;
+        else if (last >= 0) break;
+      }
+      return last;
+    }
+
+    function firstMatchingWindow(fromState, toState, start) {
+      for (let w = start; w < start + MAX_WINDOWS; w++) {
+        if (sameGeneration(fromState, toState, w)) return w;
+      }
+      return -1;
+    }
+
+    function lastWindowBeforeGenAdvance(state, windowIndex) {
+      const genNow = getGen(state, windowIndex);
+      if (genNow == null) return windowIndex;
+      let last = windowIndex;
+      for (let w = windowIndex; w < windowIndex + MAX_WINDOWS; w++) {
+        if (getGen(state, w) === genNow) last = w;
+        else break;
+      }
+      return last;
+    }
+
+    /**
+     * Earliest window >= fromWindow where state shares gen with target AND
+     * ticketsOnHand + free passes (+ optional bought) cover ticketsRequired.
+     */
+    function earliestAffordableAlignment(state, target, fromWindow, ticketsOnHand, ticketsRequired, maxBuyTickets) {
+      for (let w = fromWindow; w < fromWindow + MAX_WINDOWS; w++) {
+        if (!sameGeneration(state, target, w)) continue;
+        const free = (w - fromWindow) * WINDOW_WEEKS * WEEKLY_FREE;
+        if (ticketsOnHand + free + maxBuyTickets >= ticketsRequired) return w;
+      }
+      return -1;
+    }
+
+    /**
+     * True if we can still reach target from `state` via waiting and/or further
+     * farthest stopovers in future gens (not only a direct align from here).
+     */
+    function canEventuallyReach(state, target, fromWindow, ticketsOnHand, ticketsRequired, maxBuyTickets) {
+      if (state === target) return true;
+      if (earliestAffordableAlignment(state, target, fromWindow, ticketsOnHand, ticketsRequired, maxBuyTickets) >= 0) {
+        return true;
+      }
+
+      let cur = state;
+      let w = fromWindow;
+      let tix = ticketsOnHand;
+      const goingForward = target > state;
+
+      for (let guard = 0; guard < 40; guard++) {
+        if (earliestAffordableAlignment(cur, target, w, tix, ticketsRequired, maxBuyTickets) >= 0) {
+          return true;
+        }
+
+        // Find next window where we can hop farther while still ahead of target
+        let hopped = false;
+        for (let probe = w; probe < w + MAX_WINDOWS; probe++) {
+          const genC = getGen(cur, probe);
+          const genT = getGen(target, probe);
+          if (genC == null || genT == null) continue;
+          if (genC <= genT) continue; // not ahead — only waiting for align helps
+
+          const far = farthestAllowableState(cur, probe);
+          const dest = goingForward ? Math.min(far, target) : Math.max(far, target);
+          if (dest === cur) continue;
+
+          const free = (probe - w) * WINDOW_WEEKS * WEEKLY_FREE;
+          const bal = tix + free;
+          if (bal + maxBuyTickets < ticketsRequired) continue;
+
+          const bought = Math.min(maxBuyTickets, Math.max(0, ticketsRequired - bal));
+          tix = bal + bought - ticketsRequired;
+          cur = dest;
+          w = probe + 1;
+          hopped = true;
+          break;
+        }
+        if (!hopped) return false;
+      }
+      return false;
+    }
+
+    /** Rough max tickets purchasable with a $ budget (progressive tiers). */
+    function maxTicketsForBudget(budget) {
+      if (budget == null || budget <= 0) return 0;
+      const p = purchaseTickets(999, "all", budget);
+      return p.ticketsBought;
+    }
+
+    /* ── Pricing (packs reset every month) ── */
+    function purchaseTickets(needed, mode, maxSpend) {
+      if (needed <= 0) return { ticketsBought: 0, cost: 0, packs: [], shortfall: 0 };
+      if (mode === "none") return { ticketsBought: 0, cost: 0, packs: [], shortfall: needed };
+
+      const maxTier = mode === "tier4" ? 4 : 5;
+      const budget = maxSpend == null ? Infinity : maxSpend;
+      const packs = [];
+      let remaining = needed, totalCost = 0, totalTickets = 0;
+
+      for (const tier of PACK_TIERS) {
+        if (tier.tier > maxTier) break;
+        if (remaining <= 0) break;
+
+        if (!tier.repeatable) {
+          if (totalCost + tier.cost > budget + 1e-9) break;
+          packs.push({ tier: tier.tier, count: 1, tickets: tier.tickets, cost: tier.cost });
+          totalCost += tier.cost;
+          totalTickets += tier.tickets;
+          remaining -= tier.tickets;
+        } else {
+          let repeats = Math.min(tier.maxRepeats, Math.ceil(remaining / tier.tickets));
+          while (repeats > 0 && totalCost + tier.cost * repeats > budget + 1e-9) repeats--;
+          if (repeats > 0) {
+            const cost = +(tier.cost * repeats).toFixed(2);
+            packs.push({ tier: tier.tier, count: repeats, tickets: tier.tickets * repeats, cost });
+            totalCost += cost;
+            totalTickets += tier.tickets * repeats;
+            remaining -= tier.tickets * repeats;
+          }
+        }
+      }
+
+      return {
+        ticketsBought: totalTickets,
+        cost: +totalCost.toFixed(2),
+        packs,
+        shortfall: Math.max(0, needed - totalTickets),
+      };
+    }
+
+    const _shopOptionsCache = new Map();
+
+    /**
+     * Valid one-month shop baskets.
+     * Unlock rule: each tier requires buying the previous one in the same month
+     * (T1 → T2 → T3 → T4 → T5). Shop resets every calendar month.
+     */
+    function monthShopOptions(allowTier5) {
+      const key = allowTier5 ? 1 : 0;
+      if (_shopOptionsCache.has(key)) return _shopOptionsCache.get(key);
+
+      // Prefix chains only: {}, T1, T1+T2, T1+T2+T3, T1+T2+T3+T4
+      const cheap = [];
+      for (let n = 0; n <= 4; n++) {
+        const packs = [];
+        let tickets = 0;
+        let cost = 0;
+        for (let i = 0; i < n; i++) {
+          const tier = PACK_TIERS[i];
+          packs.push({ tier: tier.tier, count: 1, tickets: tier.tickets, cost: tier.cost });
+          tickets += tier.tickets;
+          cost += tier.cost;
+        }
+        cheap.push({ tickets, cost: +cost.toFixed(2), packs });
+      }
+
+      let result = cheap;
+      if (allowTier5) {
+        const out = [];
+        for (const base of cheap) {
+          // Tier 5 only after the full T1–T4 chain this month
+          const maxT5 = base.tickets >= CHEAP_MONTH_PASSES ? 15 : 0;
+          for (let n = 0; n <= maxT5; n++) {
+            const packs = base.packs.map((p) => ({ ...p }));
+            if (n > 0) {
+              packs.push({
+                tier: 5,
+                count: n,
+                tickets: 5 * n,
+                cost: +(99.99 * n).toFixed(2),
+              });
+            }
+            out.push({
+              tickets: base.tickets + 5 * n,
+              cost: +(base.cost + 99.99 * n).toFixed(2),
+              packs,
+            });
+          }
+        }
+        result = out;
+      }
+      _shopOptionsCache.set(key, result);
+      return result;
+    }
+
+    const _purchaseCache = new Map();
+
+    /**
+     * Min-cost buy for `needed` passes over `monthsAvailable` shop resets.
+     * Uses real monthly baskets so buying before hop 1 vs hop 2 does not
+     * inflate the price for the same pass count.
+     */
+    function purchaseAcrossMonths(needed, monthsAvailable, allowTier5) {
+      if (needed <= 0) {
+        return { ticketsBought: 0, cost: 0, packs: [], months: [], shortfall: 0 };
+      }
+
+      const months = Math.max(1, monthsAvailable | 0);
+      const cacheKey = `${needed}|${months}|${allowTier5 ? 1 : 0}`;
+      if (_purchaseCache.has(cacheKey)) {
+        const hit = _purchaseCache.get(cacheKey);
+        return {
+          ticketsBought: hit.ticketsBought,
+          cost: hit.cost,
+          packs: hit.packs.map((p) => ({ ...p })),
+          months: hit.months.map((m) => ({
+            ...m,
+            packs: m.packs.map((p) => ({ ...p })),
+          })),
+          shortfall: hit.shortfall,
+        };
+      }
+
+      const opts = monthShopOptions(!!allowTier5);
+      const slack = allowTier5 ? 15 : 10;
+      const maxT = needed + slack;
+
+      // layers[m][t] = how we reached exactly t tickets after m months
+      const layers = [Array(maxT + 1).fill(null)];
+      let dp = Array(maxT + 1).fill(Infinity);
+      dp[0] = 0;
+
+      for (let m = 0; m < months; m++) {
+        const ndp = Array(maxT + 1).fill(Infinity);
+        const nprev = Array(maxT + 1).fill(null);
+        for (let t = 0; t <= maxT; t++) {
+          if (dp[t] === Infinity) continue;
+          for (const o of opts) {
+            const nt = Math.min(maxT, t + o.tickets);
+            const nc = dp[t] + Math.round(o.cost * 100);
+            if (nc < ndp[nt]) {
+              ndp[nt] = nc;
+              nprev[nt] = { prevTickets: t, option: o };
+            }
+          }
+        }
+        dp = ndp;
+        layers.push(nprev);
+      }
+
+      let bestT = -1;
+      let bestC = Infinity;
+      for (let t = needed; t <= maxT; t++) {
+        if (dp[t] < bestC) {
+          bestC = dp[t];
+          bestT = t;
+        }
+      }
+
+      if (bestT < 0 || bestC === Infinity) {
+        const p = purchaseTickets(needed, allowTier5 ? "all" : "tier4");
+        const fail = {
+          ticketsBought: p.ticketsBought,
+          cost: p.cost,
+          packs: p.packs.map((x) => ({ ...x, month: 1 })),
+          months: [{ monthIndex: 1, ...p }],
+          shortfall: Math.max(0, needed - p.ticketsBought),
+        };
+        _purchaseCache.set(cacheKey, fail);
+        return fail;
+      }
+
+      const picked = [];
+      let cur = bestT;
+      for (let m = months; m >= 1; m--) {
+        const node = layers[m][cur];
+        if (!node) break;
+        picked.push({ monthIndex: m, option: node.option });
+        cur = node.prevTickets;
+      }
+      picked.reverse();
+
+      const monthPlans = [];
+      const allPacks = [];
+      let totalTickets = 0;
+      let totalCost = 0;
+      for (const { monthIndex, option } of picked) {
+        if (!option.tickets && !option.cost) continue;
+        monthPlans.push({
+          monthIndex,
+          ticketsBought: option.tickets,
+          cost: option.cost,
+          packs: option.packs.map((p) => ({ ...p })),
+          shortfall: 0,
+        });
+        totalTickets += option.tickets;
+        totalCost += option.cost;
+        allPacks.push(...option.packs.map((p) => ({ ...p, month: monthIndex })));
+      }
+
+      const result = {
+        ticketsBought: totalTickets,
+        cost: +totalCost.toFixed(2),
+        packs: allPacks,
+        months: monthPlans,
+        shortfall: Math.max(0, needed - totalTickets),
+      };
+      _purchaseCache.set(cacheKey, result);
+      return {
+        ticketsBought: result.ticketsBought,
+        cost: result.cost,
+        packs: result.packs.map((p) => ({ ...p })),
+        months: result.months.map((m) => ({
+          ...m,
+          packs: m.packs.map((p) => ({ ...p })),
+        })),
+        shortfall: result.shortfall,
+      };
+    }
+
+    function formatPacks(packs) {
+      if (!packs.length) return "None — free passes cover this jump";
+      return packs.map((p) => {
+        const month = p.month != null ? `M${p.month} ` : "";
+        if (p.tier === 5) return `${month}Tier 5 ×${p.count} (+${p.tickets}, $${p.cost.toFixed(2)})`;
+        return `${month}Tier ${p.tier} (+${p.tickets}, $${p.cost.toFixed(2)})`;
+      }).join(" → ");
+    }
+
+    function formatMonthBuys(months, shopLabels) {
+      if (!months || !months.length) return "No pack purchases";
+      return months.map((m, idx) => {
+        const packs = (m.packs || []).map((p) =>
+          p.tier === 5 ? `T5×${p.count}` : `T${p.tier}`
+        ).join("+") || "—";
+        const label = shopLabels && shopLabels[idx]
+          ? shopLabels[idx]
+          : `Month ${m.monthIndex}`;
+        return `${label}: ${packs} (+${m.ticketsBought} passes, $${m.cost.toFixed(2)})`;
+      }).join(" · ");
+    }
+
+    /** Aggregate monthly pack buys across all jumps into one spend timeline. */
+    function collectSpendPlan(result) {
+      const months = [];
+      if (!result || !result.ok || !result.steps) return months;
+      for (const step of result.steps) {
+        const buys = step.purchase && step.purchase.months ? step.purchase.months : [];
+        const labels = step.shopLabels || [];
+        buys.forEach((m, idx) => {
+          if (!m.ticketsBought && !m.cost) return;
+          const packs = (m.packs || []).map((p) =>
+            p.tier === 5 ? `T5×${p.count}` : `T${p.tier}`
+          ).join("+") || "—";
+          months.push({
+            label: labels[idx] || `Month ${m.monthIndex}`,
+            packs,
+            tickets: m.ticketsBought,
+            cost: m.cost,
+          });
+        });
+      }
+      return months;
+    }
+
+    function openSpendPlanModal(meta, result) {
+      const modal = document.getElementById("spendPlanModal");
+      const title = document.getElementById("spendPlanTitle");
+      const body = document.getElementById("spendPlanBody");
+      title.textContent = "What to buy";
+
+      const plan = collectSpendPlan(result);
+      if (!plan.length) {
+        body.innerHTML = `
+          <p class="spend-plan-empty">Nothing to buy — free passes cover this path.</p>
+          <div class="spend-plan-total"><span>Total</span><span class="sum">$0.00</span></div>`;
+      } else {
+        const rows = plan.map((m) => `
+          <div class="spend-plan-month">
+            <div class="month-name">${escapeHtml(m.label)}</div>
+            <div class="month-cost">$${m.cost.toFixed(2)}</div>
+            <div class="month-packs">${escapeHtml(m.packs)}</div>
+            <div class="month-passes">+${m.tickets} passes</div>
+          </div>`).join("");
+        body.innerHTML = `
+          <div class="spend-plan-list">${rows}</div>
+          <div class="spend-plan-total">
+            <span>Total</span>
+            <span class="sum">$${result.totalCost.toFixed(2)}</span>
+          </div>`;
+      }
+      modal.classList.add("open");
+    }
+
+    /* ── Shared route geometry (1..N hops) ── */
+
+    /** Best destination toward target at window w (same-gen jump). */
+    function bestHopToward(from, target, w) {
+      if (from === target) return target;
+      if (sameGeneration(from, target, w)) return target;
+      const range = bandRangeForState(from, w);
+      if (range.gen == null) return from;
+      if (target > from) {
+        const dest = Math.min(range.hi, target);
+        return dest > from ? dest : from;
+      }
+      if (target < from) {
+        const dest = Math.max(range.lo, target);
+        return dest < from ? dest : from;
+      }
+      return from;
+    }
+
+    /**
+     * Timed route: at each state, take the farthest hop possible before the
+     * current generation advances (then fall back to earliest progress).
+     * This yields few jumps while staying scheduleable (e.g. 1268→2108 in 3 hops).
+     */
+    function buildTimedRoute(origin, target, startWindow) {
+      if (origin === target) return [];
+      const hops = [];
+      let cur = origin;
+      let wMin = Math.max(0, startWindow | 0);
+
+      for (let guard = 0; guard < 12; guard++) {
+        if (cur === target) return hops;
+
+        let bestDest = cur;
+        let bestW = -1;
+        const gen0 = getGen(cur, wMin);
+
+        for (let probe = wMin; probe < MAX_WINDOWS; probe++) {
+          const gen = getGen(cur, probe);
+          if (gen0 != null && gen !== gen0 && bestW >= 0) break;
+
+          const dest = bestHopToward(cur, target, probe);
+          if (dest === cur) continue;
+
+          if (dest === target) {
+            bestDest = target;
+            bestW = probe;
+            break;
+          }
+          if (target > cur && dest > bestDest) {
+            bestDest = dest;
+            bestW = probe;
+          } else if (target < cur && dest < bestDest) {
+            bestDest = dest;
+            bestW = probe;
+          } else if (bestW < 0) {
+            bestDest = dest;
+            bestW = probe;
+          }
+        }
+
+        if (bestW < 0) {
+          for (let probe = wMin; probe < MAX_WINDOWS; probe++) {
+            const dest = bestHopToward(cur, target, probe);
+            if (dest === cur) continue;
+            bestDest = dest;
+            bestW = probe;
+            break;
+          }
+        }
+
+        if (bestW < 0) return null;
+        hops.push({ from: cur, to: bestDest, window: bestW });
+        cur = bestDest;
+        wMin = bestW + 1;
+      }
+
+      return cur === target ? hops : null;
+    }
+
+    function hopsMeta(hops) {
+      const leaveWindow = hops[0].window;
+      const arrivalWindow = hops[hops.length - 1].window;
+      return {
+        tempWeeks: hops.length <= 1 ? 0 : (arrivalWindow - leaveWindow) * WINDOW_WEEKS,
+        leaveWindow,
+        arrivalWindow,
+        hops,
+      };
+    }
+
+    /**
+     * Geometric routes: direct alignments + multi-hop timed routes with
+     * start offsets and final-hop delays (when still generation-safe).
+     */
+    function collectMinTempCandidates(origin, target, ownedTickets, ticketsRequired) {
+      const candidates = [];
+      const seen = new Set();
+
+      function addHops(hops) {
+        if (!hops || !hops.length) return;
+        const key = hops.map((h) => `${h.from}-${h.to}@${h.window}`).join("|");
+        if (seen.has(key)) return;
+        seen.add(key);
+        candidates.push(hopsMeta(hops));
+      }
+
+      // Direct
+      for (let w = 0; w < MAX_WINDOWS; w++) {
+        if (!sameGeneration(origin, target, w)) continue;
+        addHops([{ from: origin, to: target, window: w }]);
+      }
+
+      // Multi-hop: a few start offsets + delay final hop (keeps UI fast)
+      let foundStart = false;
+      let missStreak = 0;
+      let startsKept = 0;
+      for (let start = 0; start < MAX_WINDOWS; start++) {
+        const hops = buildTimedRoute(origin, target, start);
+        if (!hops) {
+          if (foundStart && ++missStreak >= 3) break;
+          continue;
+        }
+        foundStart = true;
+        missStreak = 0;
+        addHops(hops);
+        startsKept++;
+
+        const last = hops[hops.length - 1];
+        const prevW = hops.length >= 2 ? hops[hops.length - 2].window + 1 : 0;
+        let finalDelays = 0;
+        for (let fw = last.window + 1; fw < MAX_WINDOWS; fw++) {
+          if (fw < prevW) continue;
+          if (!sameGeneration(last.from, last.to, fw)) continue;
+          addHops(hops.slice(0, -1).concat([{ from: last.from, to: last.to, window: fw }]));
+          if (++finalDelays >= 20) break;
+        }
+
+        // Enough start diversity for the slider; more only slows the page down
+        if (startsKept >= 8) break;
+      }
+
+      return candidates;
+    }
+
+    /**
+     * Shop resets each calendar month. Count buy cycles while waiting:
+     * 0w → 1 (buy now); 4–7w → 2; 8–11w → 3; etc.
+     */
+    function monthsWhileWaiting(weeksWaited) {
+      return Math.max(1, Math.floor(weeksWaited / 4) + 1);
+    }
+
+    /**
+     * Cost a hop list with free weekly passes + monthly-reset pack buying.
+     * Buys only what THIS hop needs. Shop months are counted from the reference
+     * date (so Aug→Oct Fast can use Aug, Sep, Oct resets) minus months already spent.
+     */
+    function costPlan(plan, inputs, style, spendCap) {
+      const { ownedTickets, ticketsRequired } = inputs;
+      const baseDate = parseDate(inputs.refDate);
+      let tickets = ownedTickets;
+      let cursorWindow = 0;
+      let totalCost = 0;
+      let monthsConsumed = 0;
+      const steps = [];
+      const hops = plan.hops;
+
+      for (let i = 0; i < hops.length; i++) {
+        const hop = hops[i];
+        const weeksWaited = (hop.window - cursorWindow) * WINDOW_WEEKS;
+        const weeksFromRef = hop.window * WINDOW_WEEKS;
+        const freeGained = weeksWaited * WEEKLY_FREE;
+        const balance = tickets + freeGained;
+
+        const needOnHand = ticketsRequired;
+        const shortfall = Math.max(0, needOnHand - balance);
+
+        // Months from reference to this jump, minus shop cycles already used earlier
+        const monthsToHop = monthsWhileWaiting(weeksFromRef);
+        const monthsAvailable = Math.max(1, monthsToHop - monthsConsumed);
+        const shopLabels = labelShopMonths(baseDate, monthsToHop).slice(monthsConsumed);
+
+        let purchase;
+        if (style === "f2p") {
+          if (balance < needOnHand) return { ok: false, reason: "not_enough_free" };
+          purchase = { ticketsBought: 0, cost: 0, packs: [], months: [], shortfall: 0 };
+        } else if (shortfall === 0) {
+          purchase = { ticketsBought: 0, cost: 0, packs: [], months: [], shortfall: 0 };
+        } else {
+          purchase = purchaseAcrossMonths(shortfall, monthsAvailable, true);
+          if (balance + purchase.ticketsBought < needOnHand) {
+            return { ok: false, reason: "cannot_buy" };
+          }
+          if (spendCap != null && totalCost + purchase.cost > spendCap + 1e-9) {
+            const longerMonths = Math.max(monthsAvailable, Math.ceil(shortfall / CHEAP_MONTH_PASSES));
+            const longer = purchaseAcrossMonths(shortfall, longerMonths, false);
+            if (
+              balance + longer.ticketsBought >= needOnHand
+              && totalCost + longer.cost <= spendCap + 1e-9
+            ) {
+              purchase = longer;
+            } else {
+              return { ok: false, reason: "over_budget" };
+            }
+          }
+          const used = (purchase.months || []).filter((m) => m.ticketsBought > 0).length;
+          monthsConsumed += Math.max(used, 1);
+        }
+
+        const after = balance + purchase.ticketsBought - ticketsRequired;
+        const range = bandRangeForState(hop.from, hop.window);
+        let deadlineIdx = lastMatchingWindow(hop.from, hop.to, hop.window);
+        const advanceIdx = lastWindowBeforeGenAdvance(hop.from, hop.window);
+        if (deadlineIdx < 0 || (advanceIdx >= hop.window && advanceIdx < deadlineIdx)) {
+          deadlineIdx = advanceIdx;
+        }
+
+        // Label shop months with calendar names (remaining resets from ref → this jump)
+        totalCost += purchase.cost;
+        steps.push({
+          step: steps.length + 1,
+          from: hop.from,
+          to: hop.to,
+          isFinal: hop.to === inputs.targetState,
+          isIntermediate: hop.to !== inputs.targetState,
+          generation: range.gen,
+          bandLo: range.lo,
+          bandHi: range.hi,
+          windowIndex: hop.window,
+          windowDate: windowDate(baseDate, hop.window),
+          weeksInPriorState: weeksWaited,
+          freePassesGained: freeGained,
+          ticketsCarriedIn: tickets,
+          ticketsBefore: balance,
+          ticketsRequired,
+          shortfall,
+          purchase,
+          preBoughtCarry: 0,
+          monthsAvailable,
+          shopLabels,
+          deadlineWindowIndex: deadlineIdx,
+          deadlineDate: deadlineIdx >= 0 ? windowDate(baseDate, deadlineIdx) : null,
+          ticketsAfter: after,
+          delayedWindows: hop.window - cursorWindow,
+        });
+
+        tickets = after;
+        cursorWindow = hop.window;
+      }
+
+      if (spendCap != null && totalCost > spendCap + 1e-9) {
+        return { ok: false, reason: "over_budget" };
+      }
+
+      return {
+        ok: true,
+        steps,
+        totalCost: +totalCost.toFixed(2),
+        totalBought: steps.reduce((s, x) => s + x.purchase.ticketsBought, 0),
+        arrivalDate: steps[steps.length - 1].windowDate,
+        originExitDate: steps[0].windowDate,
+        totalWeeks: steps[steps.length - 1].windowIndex * WINDOW_WEEKS,
+        jumpCount: steps.length,
+        tempWeeks: plan.tempWeeks,
+        leaveWindow: plan.leaveWindow,
+        arrivalWindow: plan.arrivalWindow,
+      };
+    }
+
+    function labelShopMonths(fromDate, monthCount) {
+      const labels = [];
+      const d = new Date(fromDate.getTime());
+      for (let i = 0; i < monthCount; i++) {
+        labels.push(d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }));
+        d.setUTCMonth(d.getUTCMonth() + 1);
+      }
+      return labels;
+    }
+
+    /**
+     * Rank plans for the budget slider:
+     *  1) earliest arrival under budget
+     *  2) shortest temp stay (first jump closer to the next jump)
+     *  3) cheaper spend
+     *  4) later leave (bank free passes at home)
+     */
+    function comparePlans(a, b) {
+      if (a.arrivalWindow !== b.arrivalWindow) return a.arrivalWindow - b.arrivalWindow;
+      if (a.tempWeeks !== b.tempWeeks) return a.tempWeeks - b.tempWeeks;
+      if (a.totalCost !== b.totalCost) return a.totalCost - b.totalCost;
+      return b.leaveWindow - a.leaveWindow;
+    }
+
+    function cheapestPlan(plans) {
+      if (!plans.length) return { ok: false, reason: "Unable to plan a path to the target." };
+      const best = plans.reduce((a, p) => (p.totalCost < a.totalCost - 1e-9 ? p : a));
+      return best.ok === false ? { ...best, ok: true } : best;
+    }
+
+    function pickUnderBudget(plans, spendCap) {
+      const under = plans.filter((p) => p.totalCost <= spendCap + 1e-9);
+      if (!under.length) {
+        return {
+          ok: false,
+          reason: "No path stays under this spend budget. Slide the budget up to arrive sooner.",
+        };
+      }
+      under.sort(comparePlans);
+      return under[0];
+    }
+
+    /** Balanced marker: min spend to arrive about halfway between Save and Fast. */
+    function balancedMarkerSpend(plans, savePlan, fastPlan) {
+      if (!fastPlan || !fastPlan.ok) return savePlan && savePlan.ok ? savePlan.totalCost : 0;
+      if (!savePlan || !savePlan.ok) return +fastPlan.totalCost.toFixed(2);
+      const saveArr = savePlan.arrivalWindow;
+      const fastArr = fastPlan.arrivalWindow;
+      if (saveArr <= fastArr) {
+        return +((savePlan.totalCost + fastPlan.totalCost) / 2).toFixed(2);
+      }
+      const midArr = Math.floor((saveArr + fastArr) / 2);
+      let best = null;
+      for (const p of plans) {
+        if (p.arrivalWindow > midArr) continue;
+        if (!best || p.totalCost < best.totalCost - 1e-9) best = p;
+      }
+      return best ? +best.totalCost.toFixed(2) : +((savePlan.totalCost + fastPlan.totalCost) / 2).toFixed(2);
+    }
+
+    /** Discrete budgets where the recommended plan actually changes. */
+    function buildSpendOptions(plans) {
+      const raw = new Set();
+      for (const p of plans) raw.add(+p.totalCost.toFixed(2));
+      const costs = [...raw].sort((a, b) => a - b);
+      const options = [];
+      let prevKey = null;
+      for (const c of costs) {
+        const plan = pickUnderBudget(plans, c);
+        if (!plan.ok) continue;
+        const key = [
+          plan.arrivalWindow,
+          plan.leaveWindow,
+          plan.tempWeeks,
+          plan.totalCost.toFixed(2),
+        ].join("|");
+        if (key === prevKey) continue;
+        prevKey = key;
+        options.push(+plan.totalCost.toFixed(2));
+      }
+      return options;
+    }
+
+    function nearestOptionIndex(options, target) {
+      if (!options.length) return 0;
+      let best = 0;
+      let bestDist = Infinity;
+      options.forEach((o, i) => {
+        const d = Math.abs(o - target);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      });
+      return best;
+    }
+
+    function modeForSpend(spendCap, marks) {
+      if (spendCap <= 0 || Math.abs(spendCap - marks.free) < 1e-9) return "f2p";
+      if (Math.abs(spendCap - marks.fast) < 1e-9) return "fast";
+      if (Math.abs(spendCap - marks.balanced) < 1e-9) return "balanced";
+      return "custom";
+    }
+
+    function planStrategy(inputs, style, spendCap) {
+      const baseDate = parseDate(inputs.refDate);
+      ACTIVE_BASE = baseDate;
+
+      const geos = collectMinTempCandidates(
+        inputs.originState, inputs.targetState, inputs.ownedTickets, inputs.ticketsRequired
+      );
+      if (!geos.length) {
+        return { ok: false, reason: "No generation-safe path to the target." };
+      }
+
+      const scored = [];
+      for (const geo of geos) {
+        const priced = costPlan(geo, inputs, style === "f2p" ? "f2p" : "balanced", null);
+        if (!priced.ok) continue;
+        scored.push(priced);
+      }
+
+      if (!scored.length) {
+        return {
+          ok: false,
+          reason: style === "f2p"
+            ? "No free path reaches the target with Alliance Store passes alone."
+            : "Unable to plan a path to the target.",
+        };
+      }
+
+      if (spendCap != null) {
+        return pickUnderBudget(scored, spendCap);
+      }
+
+      scored.sort(comparePlans);
+      return scored[0];
+    }
+
+    /** All feasible paid plans (slider picks instantly by budget). */
+    function collectRoutePlans(inputs) {
+      const geos = collectMinTempCandidates(
+        inputs.originState, inputs.targetState, inputs.ownedTickets, inputs.ticketsRequired
+      );
+      const plans = [];
+      for (const geo of geos) {
+        const priced = costPlan(geo, inputs, "balanced", null);
+        if (priced.ok) plans.push(priced);
+      }
+      return plans;
+    }
+
+    function modeMeta(mode) {
+      return { badge: mode, title: "Plan" };
+    }
+
+    let LAST_PLAN = {
+      inputs: null,
+      fastCost: 0,
+      spendCap: 0,
+      spendIndex: 0,
+      spendOptions: [0],
+      plans: [],
+      marks: { free: 0, balanced: 0, fast: 0 },
+      markIndexes: { free: 0, balanced: 0, fast: 0 },
+      fastArrivalWindow: null,
+      freeArrivalWindow: null,
+    };
+
+    function explainWhyJump(result, inputs) {
+      const origin = inputs.originState;
+      const target = inputs.targetState;
+      const oGen = getGenOnDate(origin, inputs.refDate);
+      const tGen = getGenOnDate(target, inputs.refDate);
+      if (result.jumpCount <= 1) {
+        return `You're already the same generation as the target (Gen ${oGen}), so you can go straight there when a transfer window opens.`;
+      }
+      const stop = result.steps[0] && result.steps[0].to;
+      return `Your state is <strong>Gen ${oGen}</strong> and the target is <strong>Gen ${tGen}</strong> — different generations can't transfer directly. You'll stop in <strong>${stop}</strong> first (same gen as you), then jump to the target when gens line up.`;
+    }
+
+    function summarizePasses(result, inputs) {
+      const perJump = inputs.ticketsRequired;
+      const jumps = result.jumpCount;
+      const totalNeed = result.steps.reduce((s, st) => s + st.ticketsRequired, 0);
+      const owned = inputs.ownedTickets;
+      const free = result.steps.reduce((s, st) => s + (st.freePassesGained || 0), 0);
+      const bought = result.totalBought;
+      const waitWeeks = result.steps.reduce((s, st) => s + (st.weeksInPriorState || 0), 0);
+      return { perJump, jumps, totalNeed, owned, free, bought, waitWeeks };
+    }
+
+    function fillStrategyBody(el, result) {
+      const hero = el.querySelector(".plan-hero");
+      const whyEl = el.querySelector(".plan-why");
+      const mathEl = el.querySelector(".pass-math");
+      const stepsWrap = el.querySelector(".steps-wrap");
+      if (!hero || !stepsWrap) return;
+
+      const mode = modeForSpend(LAST_PLAN.spendCap, LAST_PLAN.marks);
+      el.dataset.mode = mode;
+      const meta = modeMeta(mode);
+      const inputs = LAST_PLAN.inputs;
+
+      if (!result.ok) {
+        hero.innerHTML = "";
+        if (whyEl) { whyEl.innerHTML = ""; whyEl.hidden = true; }
+        if (mathEl) { mathEl.innerHTML = ""; mathEl.hidden = true; }
+        stepsWrap.innerHTML = `<div class="impossible">${escapeHtml(result.reason)}</div>`;
+        return;
+      }
+
+      hero.innerHTML = `
+        <div class="hero-block">
+          <div class="eyebrow">Leave home</div>
+          <div class="big">${formatNice(result.originExitDate)}</div>
+        </div>
+        <div class="hero-block">
+          <div class="eyebrow">Arrive</div>
+          <div class="big">${formatNice(result.arrivalDate)}</div>
+        </div>
+        <button type="button" class="hero-cost" data-spend-btn>
+          <div class="eyebrow">You pay</div>
+          <div class="big">$${result.totalCost.toFixed(2)}</div>
+          <div class="hint">${result.totalCost > 0 ? "Tap to see what to buy each month" : "Free path — no packs"}</div>
+        </button>`;
+
+      hero.querySelector("[data-spend-btn]").addEventListener("click", () => openSpendPlanModal(meta, result));
+
+      if (whyEl) {
+        whyEl.hidden = false;
+        whyEl.innerHTML = explainWhyJump(result, inputs);
+      }
+
+      if (mathEl) {
+        mathEl.hidden = false;
+        const m = summarizePasses(result, inputs);
+        mathEl.innerHTML = `
+          <h2>Passes</h2>
+          <div class="rows">
+            <div class="row"><span>Needed (${m.jumps} jump${m.jumps === 1 ? "" : "s"} × ${m.perJump})</span><span>${m.totalNeed}</span></div>
+            <div class="row"><span>You already have</span><span>${m.owned}</span></div>
+            <div class="row"><span>Free while waiting</span><span>+${m.free}</span></div>
+            <div class="row buy"><span>Need to buy</span><span>${m.bought}</span></div>
+          </div>
+          <div class="note">Alliance Store: ${WEEKLY_FREE} free pass/week during the ${m.waitWeeks} week${m.waitWeeks === 1 ? "" : "s"} you wait.</div>`;
+      }
+
+      stepsWrap.innerHTML = `<h2>Your jumps</h2><div class="plain-steps"></div>`;
+      const list = stepsWrap.querySelector(".plain-steps");
+      result.steps.forEach((step) => list.appendChild(renderPlainStep(step)));
+
+      el.querySelectorAll(".slider-mark").forEach((btn) => {
+        const idx = Number(btn.dataset.index);
+        btn.classList.toggle("active", idx === LAST_PLAN.spendIndex);
+      });
+    }
+
+    function applySpendIndex(el, index) {
+      const options = LAST_PLAN.spendOptions;
+      if (!options.length) return;
+      index = Math.max(0, Math.min(options.length - 1, Number(index) | 0));
+      const cap = options[index];
+      LAST_PLAN.spendIndex = index;
+      LAST_PLAN.spendCap = cap;
+      const slider = el.querySelector("#budgetSlider");
+      const label = el.querySelector("#budgetValueLabel");
+      if (slider) slider.value = String(index);
+      if (label) label.textContent = `$${cap.toFixed(2)}`;
+      let plan = pickUnderBudget(LAST_PLAN.plans, cap);
+      if (!plan.ok) plan = cheapestPlan(LAST_PLAN.plans);
+      fillStrategyBody(el, plan);
+    }
+
+    function renderPlanCard(result, opts) {
+      const options = opts.spendOptions;
+      const spendIndex = opts.spendIndex;
+      const spendCap = options[spendIndex];
+      const marks = opts.marks;
+      const markIndexes = opts.markIndexes;
+      const hasFreePath = !!opts.hasFreePath;
+      const mode = modeForSpend(spendCap, marks);
+
+      const el = document.createElement("article");
+      el.className = "plan-card";
+      el.dataset.mode = mode;
+
+      const markButtons = [
+        { kind: "f2p", label: hasFreePath ? "Free" : "Cheapest", index: markIndexes.free },
+        { kind: "balanced", label: "Mid", index: markIndexes.balanced },
+        { kind: "fast", label: "Soonest", index: markIndexes.fast },
+      ].filter((m, i, arr) => arr.findIndex((x) => x.index === m.index) === i);
+
+      el.innerHTML = `
+        <div class="plan-hero"></div>
+        <div class="plan-why"></div>
+        <div class="pass-math"></div>
+        <div class="budget-slider">
+          <div class="budget-label">I can spend up to</div>
+          <span class="budget-value" id="budgetValueLabel">$${spendCap.toFixed(2)}</span>
+          <div class="mark-chips" style="grid-template-columns: repeat(${markButtons.length}, 1fr)">
+            ${markButtons.map((m) => `
+              <button type="button" class="slider-mark" data-kind="${m.kind}" data-index="${m.index}">
+                ${m.label}
+                <span class="mark-dollars">$${options[m.index].toFixed(0)}</span>
+              </button>`).join("")}
+          </div>
+          <input type="range" id="budgetSlider" min="0" max="${Math.max(0, options.length - 1)}" step="1" value="${spendIndex}" />
+          <div class="slider-ends"><span>Save money</span><span>Arrive sooner</span></div>
+        </div>
+        <div class="steps-wrap"></div>`;
+
+      fillStrategyBody(el, result);
+
+      el.querySelector("#budgetSlider").addEventListener("input", (e) => applySpendIndex(el, e.target.value));
+      el.querySelectorAll(".slider-mark").forEach((btn) => {
+        btn.addEventListener("click", () => applySpendIndex(el, btn.dataset.index));
+      });
+
+      return el;
+    }
+
+    function renderPlainStep(step) {
+      const div = document.createElement("div");
+      div.className = "plain-step";
+      const when = formatNice(step.windowDate);
+      const wait = step.weeksInPriorState > 0
+        ? (step.step === 1
+          ? `Wait ${step.weeksInPriorState}w at home first.`
+          : `Wait ${step.weeksInPriorState}w in ${step.from}.`)
+        : "";
+
+      div.innerHTML = `
+        <div class="step-action">${step.step}. ${step.from} → ${step.to}</div>
+        <div class="step-when"><strong>${when}</strong>${wait ? " · " + wait : ""}</div>
+      `;
+      return div;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function readInputs() {
+      return {
+        originState: parseInt(document.getElementById("originState").value, 10),
+        targetState: parseInt(document.getElementById("targetState").value, 10),
+        ownedTickets: parseInt(document.getElementById("ownedTickets").value, 10),
+        ticketsRequired: parseInt(document.getElementById("ticketsRequired").value, 10),
+        refDate: document.getElementById("refDate").value,
+        weeklyFree: WEEKLY_FREE,
+      };
+    }
+
+    function validate(inputs) {
+      if (!Number.isFinite(inputs.originState) || inputs.originState < 1) return "Enter your current state number.";
+      if (!Number.isFinite(inputs.targetState) || inputs.targetState < 1) return "Enter a target state number.";
+      if (inputs.originState === inputs.targetState) return "Your state and target must be different.";
+      if (!Number.isFinite(inputs.ownedTickets) || inputs.ownedTickets < 0) return "Passes owned must be 0 or more.";
+      if (!Number.isFinite(inputs.ticketsRequired) || inputs.ticketsRequired < 1) return "Passes needed must be at least 1.";
+      if (!inputs.refDate) return "Pick a reference date.";
+      return null;
+    }
+
+    function calculate() {
+      const errorBox = document.getElementById("errorBox");
+      errorBox.classList.remove("visible");
+      errorBox.textContent = "";
+
+      const inputs = readInputs();
+      const err = validate(inputs);
+      if (err) {
+        errorBox.textContent = err;
+        errorBox.classList.add("visible");
+        return;
+      }
+
+      ACTIVE_BASE = parseDate(inputs.refDate);
+
+      const plans = collectRoutePlans(inputs);
+      if (!plans.length) {
+        const area = document.getElementById("resultsArea");
+        const empty = document.getElementById("resultsEmpty");
+        area.innerHTML = "";
+        empty.hidden = true;
+        area.innerHTML = `<div class="impossible">No generation-safe path to the target.</div>`;
+        return;
+      }
+
+      const zeroPlan = pickUnderBudget(plans, 0);
+      const savePlan = zeroPlan.ok ? zeroPlan : cheapestPlan(plans);
+      const fastPlan = [...plans].sort(comparePlans)[0];
+      const hasFreePath = zeroPlan.ok;
+
+      const spendOptions = buildSpendOptions(plans);
+      if (!spendOptions.length) {
+        spendOptions.push(+savePlan.totalCost.toFixed(2));
+      }
+
+      const freeIdx = nearestOptionIndex(spendOptions, savePlan.totalCost);
+      const fastIdx = spendOptions.length - 1;
+      const midTarget = balancedMarkerSpend(plans, savePlan, fastPlan);
+      const midIdx = nearestOptionIndex(spendOptions, midTarget);
+
+      const marks = {
+        free: spendOptions[freeIdx],
+        balanced: spendOptions[midIdx],
+        fast: spendOptions[fastIdx],
+      };
+      const markIndexes = { free: freeIdx, balanced: midIdx, fast: fastIdx };
+
+      let spendIndex = midIdx;
+      if (LAST_PLAN.inputs
+        && LAST_PLAN.inputs.originState === inputs.originState
+        && LAST_PLAN.inputs.targetState === inputs.targetState
+        && LAST_PLAN.inputs.refDate === inputs.refDate) {
+        spendIndex = nearestOptionIndex(spendOptions, LAST_PLAN.spendCap);
+      }
+
+      const spendCap = spendOptions[spendIndex];
+
+      LAST_PLAN = {
+        inputs,
+        fastCost: fastPlan.ok ? fastPlan.totalCost : 0,
+        spendCap,
+        spendIndex,
+        spendOptions,
+        plans,
+        marks,
+        markIndexes,
+        hasFreePath,
+        fastArrivalWindow: fastPlan.ok ? fastPlan.arrivalWindow : null,
+        freeArrivalWindow: savePlan.ok ? savePlan.arrivalWindow : null,
+      };
+
+      let plan = pickUnderBudget(plans, spendCap);
+      if (!plan.ok) plan = savePlan;
+
+      const area = document.getElementById("resultsArea");
+      const empty = document.getElementById("resultsEmpty");
+      area.innerHTML = "";
+      empty.hidden = true;
+      area.appendChild(renderPlanCard(plan, {
+        spendOptions,
+        spendIndex,
+        marks,
+        markIndexes,
+        hasFreePath,
+      }));
+    }
+
+    const modal = document.getElementById("pricingModal");
+    document.getElementById("pricingInfoBtn").addEventListener("click", () => modal.classList.add("open"));
+    document.getElementById("pricingClose").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+    const spendModal = document.getElementById("spendPlanModal");
+    document.getElementById("spendPlanClose").addEventListener("click", () => spendModal.classList.remove("open"));
+    spendModal.addEventListener("click", (e) => { if (e.target === spendModal) spendModal.classList.remove("open"); });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      modal.classList.remove("open");
+      spendModal.classList.remove("open");
+    });
+
+    document.getElementById("calcForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      calculate();
+    });
+
+    (async function boot() {
+      await loadGenData();
+      calculate();
+    })();
+  </script>
+</body>
+</html>
